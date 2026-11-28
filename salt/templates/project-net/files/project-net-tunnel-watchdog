@@ -1,0 +1,153 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT — managed by templates.project-net.configure
+#
+# Project-net WireGuard self-heal watchdog. Runs at boot and every minute.
+#
+# The home peer is on a DYNAMIC residential IP, so the Endpoint in wg0.conf is
+# kept as a DDNS hostname. This script re-resolves that hostname on every run,
+# renders a resolved copy of the config with a literal IP, and brings the
+# tunnel up against the rendered copy — so a changed home IP is picked up
+# without touching the kept config and without a qube restart.
+#
+# Fail-closed, always: the base ruleset (base.nft) drops every downstream
+# vif* packet that is not headed into wg0, and drops the gateway's own eth0
+# egress except what is listed in output-dynamic. While resolution or the
+# handshake fails, downstream traffic stays dropped — it never falls back to
+# clearnet. The ONLY clearnet the gateway may use is one bootstrap resolver
+# (udp/tcp 53) plus the resolved WireGuard endpoint, both added here.
+#
+# Responsibilities:
+#   1. Add the bootstrap-DNS exception so a DDNS name can be resolved at all
+#      (chicken-and-egg: without it the gateway cannot reach any resolver).
+#   2. Resolve the Endpoint hostname -> IPv4. If it cannot, leave the gateway
+#      fully closed and retry next minute.
+#   3. Render /run/project-net/wg0.conf (basename wg0 => interface wg0) with
+#      the literal IP and PersistentKeepalive=25 (keeps the NAT mapping alive
+#      through idle home links so the tunnel does not silently expire).
+#   4. If wg0 is absent, the newest handshake is older than 180s, or the live
+#      endpoint differs from the resolved IP, tear down and bring up the
+#      rendered tunnel. A changed home IP therefore heals within one minute.
+set -u
+
+CONF=/rw/config/wireguard/wg0.conf
+RUNDIR=/run/project-net
+RENDERED=$RUNDIR/wg0.conf
+BOOTSTRAP_DNS_FILE=/rw/config/wireguard/bootstrap-dns
+STALE_SECS=180
+KEEPALIVE=25
+
+BOOTSTRAP_DNS=1.1.1.1
+[ -f "$BOOTSTRAP_DNS_FILE" ] && BOOTSTRAP_DNS=$(tr -d '[:space:]' < "$BOOTSTRAP_DNS_FILE")
+
+log() { logger -t project-net "$*"; }
+
+valid_ip4() {
+  case "$1" in *[!0-9.]*|""|.*|*.|*..*) return 1 ;; esac
+  _ifs=$IFS; IFS=.; set -- $1; IFS=$_ifs
+  [ $# -eq 4 ] || return 1
+  for _o in "$1" "$2" "$3" "$4"; do
+    [ "$_o" -le 255 ] || return 1
+  done
+}
+valid_ip4 "$BOOTSTRAP_DNS" || BOOTSTRAP_DNS=1.1.1.1
+
+[ -f "$CONF" ] || { log "no wg0.conf — gateway stays fully closed"; exit 0; }
+mkdir -p "$RUNDIR"; chmod 700 "$RUNDIR"
+
+# (Re)build output-dynamic from scratch each run: it is ours alone. This also
+# repairs it after qubes-firewall reloads base.nft (which empties the chain).
+nft flush chain inet project-net output-dynamic 2>/dev/null || true
+
+# --- 1. bootstrap DNS exception (needed to resolve the DDNS name) ---
+nft add rule inet project-net output-dynamic \
+  oifname "eth0" ip daddr "$BOOTSTRAP_DNS" udp dport 53 counter accept comment "pn-bootstrap" 2>/dev/null \
+  || log "could not add bootstrap DNS udp exception"
+nft add rule inet project-net output-dynamic \
+  oifname "eth0" ip daddr "$BOOTSTRAP_DNS" tcp dport 53 counter accept comment "pn-bootstrap" 2>/dev/null \
+  || log "could not add bootstrap DNS tcp exception"
+
+# --- 2. read + resolve Endpoint ---
+ep=$(sed -n 's/^[[:space:]]*Endpoint[[:space:]]*=[[:space:]]*//Ip' "$CONF" | head -n1 | tr -d '[:space:]')
+port=${ep##*:}
+host=${ep%:*}
+[ -n "$host" ] || { log "no Endpoint in wg0.conf — gateway stays fully closed"; exit 0; }
+case "$port" in *[!0-9]*|"") log "bad Endpoint port '$port'"; exit 0 ;; esac
+[ "$port" -ge 1 ] 2>/dev/null && [ "$port" -le 65535 ] || { log "Endpoint port '$port' out of range"; exit 0; }
+
+if valid_ip4 "$host"; then
+  ip=$host
+else
+  ip=""
+  # dig is what we want (explicit resolver, no dependency on system DNS), but
+  # an AppVM on an older template root may not have dnsutils yet. Fall back to
+  # getent so the watchdog still works before tpl-project-net is redeployed.
+  for _ in 1 2 3; do
+    if command -v dig >/dev/null 2>&1; then
+      ip=$(dig +short +time=3 +tries=1 A "$host" @"$BOOTSTRAP_DNS" 2>/dev/null \
+            | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1)
+    fi
+    if [ -z "$ip" ]; then
+      ip=$(getent ahostsv4 "$host" 2>/dev/null | awk '{print $1}' \
+            | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1)
+    fi
+    [ -n "$ip" ] && break
+    sleep 2
+  done
+  if [ -z "$ip" ]; then
+    log "cannot resolve endpoint '$host' — gateway stays fully closed"
+    exit 0
+  fi
+fi
+
+# --- 3. handshake exception for the resolved endpoint ---
+nft add rule inet project-net output-dynamic \
+  oifname "eth0" ip daddr "$ip" udp dport "$port" counter accept comment "pn-endpoint" 2>/dev/null \
+  || log "could not add handshake exception $ip:$port"
+
+# --- 4. render config with literal IP + keepalive ---
+# Keep the source conf untouched (it stays the single authority for keys and
+# the DDNS name); the rendered copy is what wg-quick runs.
+sed "s|^\([[:space:]]*Endpoint[[:space:]]*=[[:space:]]*\).*|\1$ip:$port|I" "$CONF" > "$RENDERED"
+if ! grep -qi '^[[:space:]]*PersistentKeepalive' "$RENDERED"; then
+  # awk (not `sed -i a`) so the insert is portable and never corrupts the
+  # file: add PersistentKeepalive right after the [Peer] header once.
+  awk -v ka="$KEEPALIVE" '
+    BEGIN { done = 0 }
+    /^\[Peer\]/ && !done { print; print "PersistentKeepalive = " ka; done = 1; next }
+    { print }
+  ' "$RENDERED" > "$RENDERED.tmp" && mv "$RENDERED.tmp" "$RENDERED"
+fi
+chmod 600 "$RENDERED"
+
+# --- 5. bring up / heal ---
+need_restart=0
+if ! ip link show wg0 >/dev/null 2>&1; then
+  log "wg0 is down — bringing up (endpoint $ip:$port)"
+  need_restart=1
+else
+  live=$(wg show wg0 endpoints 2>/dev/null | awk '{print $2}' | head -n1 | sed 's/:[0-9]*$//')
+  if [ "$live" != "$ip" ]; then
+    log "live endpoint '$live' != resolved '$ip' — reconnecting"
+    need_restart=1
+  fi
+  last=$(wg show wg0 latest-handshakes 2>/dev/null | awk '{print $2}' | sort -n | tail -n1)
+  now=$(date +%s)
+  if [ -z "${last:-}" ] || [ "${last:-0}" = "0" ] || [ $((now - last)) -gt "$STALE_SECS" ]; then
+    log "handshake stale (${last:-0}, now $now) — reconnecting"
+    need_restart=1
+  fi
+fi
+
+if [ "$need_restart" = "1" ]; then
+  # wg-quick derives the interface name from the file's basename and refuses
+  # to down a name it cannot match back to a config, so tear down by the live
+  # interface name first, then the rendered copy (whichever applies).
+  wg-quick down wg0 >/dev/null 2>&1 || wg-quick down "$RENDERED" >/dev/null 2>&1 || true
+  ip link delete wg0 >/dev/null 2>&1 || true
+  wg-quick up "$RENDERED" 2>&1 | logger -t project-net
+  # Re-assert the endpoint exception in case a firewall reload raced us.
+  nft add rule inet project-net output-dynamic \
+    oifname "eth0" ip daddr "$ip" udp dport "$port" counter accept comment "pn-endpoint" 2>/dev/null || true
+fi
+
+exit 0

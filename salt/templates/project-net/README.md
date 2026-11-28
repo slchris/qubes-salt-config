@@ -88,11 +88,36 @@ reset with the root volume on every AppVM boot.
 
 Requirements for the conf:
 
-*   `Endpoint` must be an **IPv4 literal** (`1.2.3.4:51820`). A hostname
-    cannot resolve before the tunnel exists under the kill-switch, so it is
-    treated as "no endpoint" and the gateway stays fully closed.
+*   `Endpoint` may be an **IPv4 literal** (`1.2.3.4:51820`) **or a
+    hostname** (`myhome.example.net:51820`). A hostname is the right choice for a
+    peer on a dynamic residential IP: the self-heal watchdog re-resolves it every
+    minute and reconnects when the home IP moves, so a changed address heals
+    within a minute instead of needing a qube restart. (A hostname needs DNS to
+    resolve before the tunnel exists; the watchdog is allowed a single
+    bootstrap resolver for exactly this — see below.)
 *   `DNS =` should be set (Mullvad configs always set it). Without it,
     downstream DNS is sent to `9.9.9.9` through the tunnel.
+
+### Self-heal, dynamic IP and fail-closed
+
+The tunnel is not brought up once and forgotten. `project-net-tunnel.timer`
+runs `/usr/local/sbin/project-net-tunnel-watchdog` every minute. It:
+
+1.  Lets the **gateway itself** (never downstream qubes) reach one bootstrap
+    resolver on udp/tcp 53 — override it with
+    `/rw/config/wireguard/bootstrap-dns` (default `1.1.1.1`). This is the only
+    clearnet the gateway may use besides the WireGuard handshake; downstream
+    `vif*` traffic is still dropped by `base.nft` unless it enters `wg0`.
+2.  Resolves the `Endpoint` hostname to an IPv4 and renders
+    `/run/project-net/wg0.resolved.conf` with the literal IP and
+    `PersistentKeepalive = 25`. Your kept `wg0.conf` is never rewritten, so its
+    DDNS name stays authoritative.
+3.  Reconnects when `wg0` is down, the newest handshake is older than 180s, or
+    the live endpoint differs from the freshly resolved IP.
+
+Every failure mode stays **fail-closed**: if the name cannot resolve or the
+handshake cannot be re-established, downstream traffic is dropped — it never
+falls back to clearnet.
 
 ## Usage
 
@@ -112,7 +137,9 @@ sudo wg show                                  # handshake present?
 sudo nft list table inet project-net          # kill-switch loaded?
 sudo nft list chain inet project-net dnat-dns # vif*:53 -> conf DNS=
 sudo nft list chain inet project-net forward | grep maxseg  # MSS clamp
-sudo journalctl -t project-net                # boot-time wg-quick output
+sudo nft list chain inet project-net output-dynamic         # bootstrap-DNS + endpoint exceptions
+sudo systemctl list-timers project-net-tunnel.timer         # self-heal armed?
+sudo journalctl -t project-net                # watchdog + wg-quick output
 
 # Inside a downstream qube (Mullvad):
 curl https://am.i.mullvad.net/connected

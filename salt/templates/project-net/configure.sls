@@ -148,19 +148,111 @@ Deploy (from dom0):
       - cmd: "project-net-fw-shebang"
       - file: "project-net-wireguard-dir"
 
-# Bring the tunnel up on every boot, after the kill-switch (qubes-firewall
-# starts before rc.local), so a missing/broken conf fails CLOSED.
-"project-net-rc-local":
+# --- Self-heal tunnel: resolve DDNS, render, (re)connect, keepalive --------
+# The home peer is on a dynamic residential IP, so wg0.conf carries a DDNS
+# Endpoint hostname. The watchdog re-resolves it every minute, renders a copy
+# with a literal IP, and (re)connects whenever wg0 is down, the handshake is
+# stale, or the home IP moved. The fail-closed base ruleset means the only
+# outcomes are "tunnel up" or "fully closed" — never clearnet leak.
+#
+# Everything here lives on /rw (persistent), not the volatile root volume:
+# this is an AppVM, so /usr/local and /etc/systemd/system reset on every boot.
+# rc.local installs the unit from /rw into /etc/systemd/system and enables the
+# timer at boot, the same pattern the old single-shot tunnel used.
+"project-net-rw-dir":
+  file.directory:
+    - name: /rw/config/project-net/units
+    - makedirs: True
+    - user: root
+    - group: root
+    - mode: '0755'
+    - dir_mode: '0755'
+
+"project-net-watchdog-script":
+  file.managed:
+    - name: /rw/config/project-net/tunnel-watchdog
+    - source: salt://templates/project-net/files/project-net-tunnel-watchdog
+    - user: root
+    - group: root
+    - mode: '0755'
+    - require:
+      - file: "project-net-rw-dir"
+
+# The service + timer are kept on /rw and copied into /etc/systemd/system at
+# boot by rc.local (the volatile /etc must be repopulated each boot).
+"project-net-tunnel-service":
+  file.managed:
+    - name: /rw/config/project-net/units/project-net-tunnel.service
+    - user: root
+    - group: root
+    - mode: '0644'
+    - contents: |
+        # SPDX-License-Identifier: MIT — managed by templates.project-net.configure
+        [Unit]
+        Description=project-net WireGuard self-heal (resolve DDNS, connect, keepalive)
+        # The fail-closed base ships in the template and is loaded by
+        # project-net-fail-closed.service; start only after it so we never
+        # open the bootstrap-DNS exception ahead of the base drop.
+        After=project-net-fail-closed.service network-pre.target
+        Wants=project-net-fail-closed.service
+        Wants=network.target
+        After=network.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/rw/config/project-net/tunnel-watchdog
+    - require:
+      - file: "project-net-rw-dir"
+      - file: "project-net-watchdog-script"
+
+"project-net-tunnel-timer":
+  file.managed:
+    - name: /rw/config/project-net/units/project-net-tunnel.timer
+    - user: root
+    - group: root
+    - mode: '0644'
+    - contents: |
+        # SPDX-License-Identifier: MIT — managed by templates.project-net.configure
+        [Unit]
+        Description=project-net tunnel self-heal every minute
+
+        [Timer]
+        OnBootSec=20s
+        OnUnitActiveSec=60s
+        AccuracySec=5s
+        Unit=project-net-tunnel.service
+
+        [Install]
+        WantedBy=timers.target
+    - require:
+      - file: "project-net-tunnel-service"
+
+# rc.local installs the units from /rw on every boot and arms the timer. This
+# replaces the old single-shot `wg-quick up`: the watchdog owns bring-up now.
+"project-net-rc-local-install":
   file.blockreplace:
     - name: /rw/config/rc.local
     - marker_start: "# >>> project-net >>>"
     - marker_end: "# <<< project-net <<<"
     - append_if_not_found: True
+    - show_changes: True
     - content: |
         # Managed by templates.project-net.configure — do not edit between markers.
-        if [ -f /rw/config/wireguard/wg0.conf ]; then
-          wg-quick up /rw/config/wireguard/wg0.conf 2>&1 | logger -t project-net
+        # Persist the self-heal unit across the volatile root volume, then arm it.
+        if [ -x /rw/config/project-net/tunnel-watchdog ]; then
+          install -m 0644 /rw/config/project-net/units/project-net-tunnel.service \
+            /etc/systemd/system/project-net-tunnel.service
+          install -m 0644 /rw/config/project-net/units/project-net-tunnel.timer \
+            /etc/systemd/system/project-net-tunnel.timer
+          systemctl daemon-reload
+          systemctl enable --now project-net-tunnel.timer
         fi
+        # Run once immediately so the tunnel is up as early as possible.
+        /rw/config/project-net/tunnel-watchdog 2>&1 | logger -t project-net
+    - require:
+      - file: "project-net-watchdog-script"
+      - file: "project-net-tunnel-service"
+      - file: "project-net-tunnel-timer"
 
 "project-net-rc-shebang":
   cmd.run:
@@ -170,19 +262,50 @@ Deploy (from dom0):
         chmod 0755 "$f"
     - runas: root
     - require:
-      - file: "project-net-rc-local"
+      - file: "project-net-rc-local-install"
 
-# Bring the tunnel up NOW if the conf is already in place (first deploy drops
-# the conf after this state — then just restart the qube). No `|| true`: a
-# broken conf must fail the apply visibly, the kill-switch keeps it safe.
+# Load the unit NOW (this apply), same as rc.local would at boot.
+"project-net-tunnel-enable":
+  cmd.run:
+    - name: |
+        install -m 0644 /rw/config/project-net/units/project-net-tunnel.service /etc/systemd/system/project-net-tunnel.service
+        install -m 0644 /rw/config/project-net/units/project-net-tunnel.timer /etc/systemd/system/project-net-tunnel.timer
+        systemctl daemon-reload
+        systemctl enable --now project-net-tunnel.timer
+    - runas: root
+    - require:
+      - file: "project-net-tunnel-service"
+      - file: "project-net-tunnel-timer"
+
+# Run it NOW if the conf is already in place (first deploy drops the conf
+# after this state — the timer picks it up on the next minute). No `|| true`:
+# a broken conf must surface, the kill-switch keeps it safe meanwhile.
 "project-net-wg-up-now":
   cmd.run:
-    - name: wg-quick up /rw/config/wireguard/wg0.conf
+    - name: /rw/config/project-net/tunnel-watchdog
     - runas: root
     - onlyif: test -f /rw/config/wireguard/wg0.conf
-    - unless: ip link show wg0
     - require:
       - cmd: "project-net-fw-apply-now"
-      - cmd: "project-net-rc-shebang"
+      - file: "project-net-watchdog-script"
+
+# base.nft reloads empty output-dynamic (bootstrap-DNS + endpoint exceptions),
+# so re-run the watchdog whenever qubes-firewall reloads our kill-switch.
+"project-net-fw-reassert":
+  file.blockreplace:
+    - name: /rw/config/qubes-firewall-user-script
+    - marker_start: "# >>> project-net-reassert >>>"
+    - marker_end: "# <<< project-net-reassert <<<"
+    - append_if_not_found: True
+    - content: |
+        # Managed by templates.project-net.configure — do not edit between markers.
+        # base.nft (loaded just above) empties output-dynamic; the watchdog
+        # re-adds the bootstrap-DNS and endpoint exceptions and reconnects.
+        if [ -x /rw/config/project-net/tunnel-watchdog ]; then
+          /rw/config/project-net/tunnel-watchdog 2>&1 | logger -t project-net
+        fi
+    - require:
+      - file: "project-net-watchdog-script"
+      - cmd: "project-net-fw-apply-now"
 
 {% endif %}

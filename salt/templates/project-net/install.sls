@@ -47,6 +47,12 @@ include:
       # debian-13-minimal ships no iptables)
       - nftables
       - curl
+      # The self-heal watchdog resolves the (dynamic) Endpoint hostname with
+      # `dig ... @<bootstrap>`, so the gateway can find its peer before any
+      # tunnel exists without trusting the system resolver. On Debian 13 the
+      # `dnsutils` name is an empty transitional; the real package is
+      # `bind9-dnsutils`.
+      - bind9-dnsutils
       # Lets this gateway answer qubes.UpdatesProxy. The service stays off
       # until agents.updates-proxy enables it on the build NetVM. Template
       # apt then exits via wg0 and dies with the tunnel.
