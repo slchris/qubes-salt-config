@@ -97,8 +97,16 @@ else
       for d in $(ip -o link show | sed -n 's/^[0-9]*: \(vif[0-9.]*\).*/\1/p'); do
         ip neigh del "$DEST" dev "$d" 2>/dev/null || true
       done
-      SELF="$(ip -4 route get "$DEST" 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p')"
+      # SELF must be the gateway's eth0 address, i.e. the daddr the upstream
+      # hop DNATs to. Do NOT derive it from `ip route get "$DEST"`: once wg0
+      # is up it carries 0.0.0.0/0, so the route to the project subnet resolves
+      # to wg0 and its src (the 10.99.x tunnel address), which the upstream
+      # hop never targets. Read eth0's address directly; it is stable and is
+      # exactly what the previous hop DNATs to. Fall back to the salt-computed
+      # address, then route get, for the first-boot window before eth0 is up.
+      SELF="$(ip -4 -o addr show dev eth0 2>/dev/null | sed -n 's/.* inet \([0-9.]*\)\/.*/\1/p' | head -n1)"
       [ -n "$SELF" ] || SELF="{{ self_ip }}"
+      [ -n "$SELF" ] || SELF="$(ip -4 route get "$DEST" 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p')"
       GW="$(qubesdb-read /qubes-gateway 2>/dev/null || true)"
       if [ -n "$GW" ] && [ -n "$SELF" ]; then
         nft add rule ip qubes custom-dnat-magpie ip saddr "$GW" ip daddr "$SELF" tcp dport "$PORT" ct state new,established,related counter dnat to "${DEST}:${PORT}"
