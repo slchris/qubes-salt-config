@@ -27,9 +27,9 @@ agents:
   # with dpkg in tpl-agents.
   claude-code:
     method: deb
-    version: "2.1.330-1"
-    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.330-1_amd64.deb"
-    sha256: "07495980f89fc1e62690c333a580e25d8c431306dfa5b112d5980be4778360b5"
+    version: "2.1.331-1"
+    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.331-1_amd64.deb"
+    sha256: "cd9fc7001b0eb0a4a7f000fc07ed9c5c7bb530090637be7546767d359514ffe3"
     bin: claude
 
   # The remaining agents are installed into a versioned npm prefix inside the
@@ -38,7 +38,7 @@ agents:
   codex:
     method: npm
     package: "@openai/codex"
-    version: "0.172.0"
+    version: "0.173.0"
     bin: codex
 
   opencode:
@@ -58,7 +58,7 @@ agents:
   grok:
     method: npm
     package: "@xai-official/grok"
-    version: "1.0.97"
+    version: "1.0.98"
     bin: grok
 
 # GUI applications installed into tpl-agents from the same verified bundle.
@@ -76,16 +76,16 @@ gui_apps:
 
   google-chrome:
     method: deb
-    version: "158.0.8127.88-1"
-    url: "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_158.0.8127.88-1_amd64.deb"
-    sha256: "a656b2db00a8cb7f13a1d754f6aad91f84014906452c6dfb7f3ead93035da03b"
+    version: "158.0.8127.107-1"
+    url: "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_158.0.8127.107-1_amd64.deb"
+    sha256: "fad824640cf22c30d0107952e4fa725da307e249e3401ffce67106e9229d6c78"
     desktop_file: "google-chrome.desktop"
 
   vscode:
     method: deb
-    version: "1.148.0-1795526052"
-    url: "https://packages.microsoft.com/repos/code/pool/main/c/code/code_1.148.0-1795526052_amd64.deb"
-    sha256: "da33c10565e17b83f93508a365222f31bba116ab5c9e7bef7f562783943fd513"
+    version: "1.149.0-1796167719"
+    url: "https://packages.microsoft.com/repos/code/pool/main/c/code/code_1.149.0-1796167719_amd64.deb"
+    sha256: "8a0c1d93050d34d35efee5814ac69b55f14ff175f5f05ebfde448850b0f3ad72"
     desktop_file: "com.microsoft.VSCode.desktop"
 
 # CLI tools installed into tpl-agents by agents.template.tools.
