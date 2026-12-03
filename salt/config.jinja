@@ -376,6 +376,12 @@ is another key in this dict. This file does not create the qubes.
 agents.qubes is the list of AppVMs that get the agent menu and exit
 binding. A test AppVM can be on that list and still not be a profile.
 mvtest is that case. It does not get a gpg client rule or a sops file.
+agents.private_sizes maps a qube name to the target size of its private
+volume (/rw, so /home). No create state grows an AppVM it did not create, so
+a project AppVM made by hand keeps the Qubes default 2G and fills up under a
+code tree or docker layers. agents.size resizes each listed qube and skips
+one already at size. A qube with no entry here is left alone. Project-specific
+entries belong in config.local.jinja, next to the qube itself.
 
 magpie — publish one existing profile project qube's magpie on the house
 LAN. Another computer adds it as a remote magpie. See salt/magpie/README.md.
@@ -847,6 +853,7 @@ agents.template.locale — locale generated in the image. The boot service
       "sys-bwg-net": {"timezone": "America/Los_Angeles", "locale": "en_US.UTF-8"},
     },
     "qubes": ["mvtest", "slchris-project"],
+    "private_sizes": {},
     "template": {
       "source": "debian-minimal",
       "name": "tpl-agents",

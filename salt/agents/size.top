@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Chris Su
+# SPDX-License-Identifier: MIT
+#
+# Grow the private volume of the agent AppVMs named in cfg.agents.private_sizes:
+#   sudo qubesctl state.apply agents.size
+
+base:
+  'dom0':
+    - match: nodegroup
+    - agents.size
