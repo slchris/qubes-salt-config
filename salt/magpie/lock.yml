@@ -9,6 +9,6 @@
 
 repo: yetone/magpie-releases
 asset: magpie-cli-linux-amd64
-version: "0.1.5475"
-url: "https://github.com/yetone/magpie-releases/releases/download/v0.1.5475/magpie-cli-linux-amd64"
-sha256: "88fcd598ed9d0fa9f39569bc1865145305ecaf8051883cd04f59220247083191"
+version: "0.1.5536"
+url: "https://github.com/yetone/magpie-releases/releases/download/v0.1.5536/magpie-cli-linux-amd64"
+sha256: "3e8f4561856826059c791dc53cdc57eb75eba86c0e09cd472eea922259132207"
