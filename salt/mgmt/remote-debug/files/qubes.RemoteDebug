@@ -630,7 +630,7 @@ fi
 ALLOW=(
   '^qubesctl (--[a-z0-9=,._-]+ )*(state\.(apply|show_top|highstate)|saltutil\.(sync_all|refresh_pillar)|pillar\.items|top\.(enable|disable))( [a-zA-Z0-9=,._-]+)*( test=(True|False))?$'
   '^qubes-dom0-update( --clean)?( --action=[a-z]+)? [a-zA-Z0-9._+-]+$'
-  '^qvm-remove -f ((gentoo-|slchris-gentoo-|tpl-gentoo-|tmp-)[a-zA-Z0-9._-]+|tmp[0-9]+|tpl-qubesair|qubesair-console|lotusdocker-project|sys-bwg-lotus)$'
+  '^qvm-remove -f ((gentoo-|slchris-gentoo-|tpl-gentoo-|tmp-)[a-zA-Z0-9._-]+|tmp[0-9]+|tpl-qubesair|qubesair-console|lotusdocker-project|sys-bwg-lotus|alex-project)$'
   '^qvm-check [a-zA-Z0-9._-]+$'
   '^qvm-ls( --raw-list)?$'
   # Read-only host capacity (physical CPU/RAM) so an operator can size a qube
