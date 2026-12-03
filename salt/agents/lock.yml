@@ -27,9 +27,9 @@ agents:
   # with dpkg in tpl-agents.
   claude-code:
     method: deb
-    version: "2.1.331-1"
-    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.331-1_amd64.deb"
-    sha256: "cd9fc7001b0eb0a4a7f000fc07ed9c5c7bb530090637be7546767d359514ffe3"
+    version: "2.1.332-1"
+    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.332-1_amd64.deb"
+    sha256: "42d3349469fc41d87835148834d6946cbeab179970a7ace04076fa40bdd447fe"
     bin: claude
 
   # The remaining agents are installed into a versioned npm prefix inside the
@@ -38,13 +38,13 @@ agents:
   opencode:
     method: npm
     package: "@opencode/cli"
-    version: "2.4.3"
+    version: "2.4.4"
     bin: opencode
 
   pi:
     method: npm
     package: "@earendil-works/pi-coding-agent"
-    version: "1.7.0"
+    version: "1.8.0"
     bin: pi
     # pi's npm docs recommend --ignore-scripts for global installs.
     ignore_scripts: true
@@ -57,9 +57,9 @@ agents:
 gui_apps:
   claude-desktop:
     method: deb
-    version: "6.28899.6"
-    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_6.28899.6_amd64.deb"
-    sha256: "7e381601d86570149643d52e9b89c26575ab12fa788aa41ffdd4cca5b0638cf8"
+    version: "18.19841.1"
+    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_18.19841.1_amd64.deb"
+    sha256: "e286a4897154b8703ff3ff82cba09a40cf9ec8a8097064b06a15cea9f4e24959"
     desktop_file: "com.anthropic.Claude.desktop"
 
   google-chrome:
