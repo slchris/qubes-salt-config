@@ -114,9 +114,14 @@ fi
 # per-qube git identity, ...) and is NOT in this source tree. A plain
 # `rm -rf $SALT_DST` would destroy it and silently break every project qube on
 # redeploy. Stash it aside before the wipe and restore it after the copy.
+# If the incoming source tree ALREADY carries a config.local.jinja, that overlay
+# is intentional (e.g. a hand-built migration package) and must WIN over any
+# overlay already on the machine — otherwise a deploy could never change it.
+# Only when the incoming tree has no overlay do we preserve the machine's one.
+INCOMING_OVERLAY="$SALT_SRC/config.local.jinja"
 OVERLAY="$SALT_DST/config.local.jinja"
 OVERLAY_BAK=""
-if [ -f "$OVERLAY" ]; then
+if [ -f "$OVERLAY" ] && [ ! -f "$INCOMING_OVERLAY" ]; then
     OVERLAY_BAK="$(mktemp /tmp/qsc-overlay.XXXXXX)"
     if [ "$DRY_RUN" -eq 1 ]; then
         echo "  (preserve existing config.local.jinja overlay)"
@@ -124,6 +129,8 @@ if [ -f "$OVERLAY" ]; then
         cp -a "$OVERLAY" "$OVERLAY_BAK"
         info "Preserving operator overlay config.local.jinja across redeploy"
     fi
+elif [ -f "$INCOMING_OVERLAY" ]; then
+    info "Incoming package carries config.local.jinja; it will replace any existing overlay"
 fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
