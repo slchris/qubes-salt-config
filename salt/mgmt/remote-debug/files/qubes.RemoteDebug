@@ -630,9 +630,12 @@ fi
 ALLOW=(
   '^qubesctl (--[a-z0-9=,._-]+ )*(state\.(apply|show_top|highstate)|saltutil\.(sync_all|refresh_pillar)|pillar\.items|top\.(enable|disable))( [a-zA-Z0-9=,._-]+)*( test=(True|False))?$'
   '^qubes-dom0-update( --clean)?( --action=[a-z]+)? [a-zA-Z0-9._+-]+$'
-  '^qvm-remove -f ((gentoo-|slchris-gentoo-|tpl-gentoo-)[a-zA-Z0-9._-]+|tpl-qubesair|qubesair-console)$'
+  '^qvm-remove -f ((gentoo-|slchris-gentoo-|tpl-gentoo-|tmp-)[a-zA-Z0-9._-]+|tmp[0-9]+|tpl-qubesair|qubesair-console|lotusdocker-project|sys-bwg-lotus)$'
   '^qvm-check [a-zA-Z0-9._-]+$'
   '^qvm-ls( --raw-list)?$'
+  # Read-only host capacity (physical CPU/RAM) so an operator can size a qube
+  # without guessing. `xl list` shows per-domain memory; neither writes.
+  '^xl (info|list)$'
   '^qvm-create (--template [a-zA-Z0-9._-]+ )?(--label [a-z]+ )?[a-zA-Z0-9._-]+$'
   '^qvm-clone [a-zA-Z0-9._-]+ [a-zA-Z0-9._-]+$'
   '^qvm-prefs [a-zA-Z0-9._-]+ [a-z_]+ [a-zA-Z0-9=:._/ -]*$'
@@ -640,6 +643,12 @@ ALLOW=(
   '^qvm-copy-to-vm [a-zA-Z0-9._-]+ [a-zA-Z0-9._/-]+$'
   '^qvm-volume (list|info)( [a-zA-Z0-9:._-]+)?$'
   '^qvm-volume resize [a-zA-Z0-9._-]+:private [0-9]+[GM]?$'
+  # Drop a regenerable volume so it is re-snapshotted from the template on next
+  # start. SCOPED to the `root` volume of a named qube ONLY (the private volume,
+  # which holds /home data, can never match), so this cannot destroy user data.
+  # The qube must be stopped first; qvm-volume refuses to remove an in-use vol.
+  '^qvm-volume revert [a-zA-Z0-9._-]+:root$'
+  '^qvm-volume remove [a-zA-Z0-9._-]+:root$'
   # The qube name is matched with a leading letter/digit so a bare `--all`
   # (or any other long flag) cannot be read as a qube name and slip through.
   '^qvm-shutdown( --wait)? [a-zA-Z0-9][a-zA-Z0-9._-]*$'
@@ -649,6 +658,15 @@ ALLOW=(
   # `qvm-kill --all` (and a bare `--all` read as a name) does not match.
   '^qvm-kill [a-zA-Z0-9][a-zA-Z0-9._-]*$'
   '^qvm-sync-appmenus( --force-rpc)? [a-zA-Z0-9._-]+$'
+  # Backup/restore for migrating a qube's data between machines. Both run only
+  # in dom0; neither is reachable otherwise. qvm-backup is a read-only export.
+  # qvm-backup-restore only ADDS qubes (it never overwrites an existing one:
+  # a name clash is skipped or renamed, never replaced). Arguments are limited
+  # to a whitelist of token characters with no shell metacharacters (; | $ ` (
+  # ) > < & quotes), so the `exec sudo bash -c "$cmdline"` below cannot be
+  # turned into an injection. No pipes, redirections or subshells can be built.
+  '^qvm-backup( [a-zA-Z0-9._/:=+,-]+)*$'
+  '^qvm-backup-restore( [a-zA-Z0-9._/:=+,-]+)*$'
 )
 
 allowed=0
