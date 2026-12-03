@@ -9,8 +9,8 @@ through agents.deliver, which copies a verified bundle from agent-build into
 this template; nothing here downloads at runtime. Project AppVMs are created
 from this template and get their own netvm separately.
 
-Credentials and agent configurations (~/.claude, ~/.codex, ~/.config/opencode,
-...) live in each AppVM's private volume, never in this template.
+Credentials and agent configurations (~/.claude, ~/.config/opencode, ...)
+live in each AppVM's private volume, never in this template.
 #}
 
 {% from 'config.jinja' import cfg with context %}

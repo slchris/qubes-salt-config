@@ -20,7 +20,7 @@ Code's DISABLE_UPDATES managed setting is checked explicitly.
         test -x /opt/agents-bundle/node/current/bin/node
         grep -q 'DISABLE_UPDATES' /etc/claude-code/managed-settings.json
         grep -q 'CLAUDE_STREAM_IDLE_TIMEOUT_MS' /etc/claude-code/managed-settings.json
-        for c in claude codex opencode pi grok; do
+        for c in claude opencode pi; do
           command -v "$c" >/dev/null
           printf '%s: ' "$c"
           timeout 20 "$c" --version
@@ -28,7 +28,7 @@ Code's DISABLE_UPDATES managed setting is checked explicitly.
         # GUI apps used for OAuth and the shared desktop, plus the input/audio
         # pieces the agent qubes need. Do not run --version for the GUI apps:
         # some of them launch a window instead of printing a version.
-        for b in google-chrome code claude-desktop; do
+        for b in google-chrome claude-desktop; do
           command -v "$b" >/dev/null
           printf '%s: %s\n' "$b" "$(command -v "$b")"
         done

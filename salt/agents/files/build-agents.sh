@@ -19,7 +19,7 @@
 #   node/current -> node-v<version>-linux-x64
 #   agents/<name>/<version>/          npm prefix per agent
 #   debs/<package>.deb                pinned .deb agents and GUI applications
-#   wrappers/<bin>                    /usr/local/bin launchers for npm agents
+#   wrappers/<bin>                    /usr/bin launchers for npm agents
 #   install.sh                        installer run as root in tpl-agents
 #   manifest.json                     lock + build timestamp
 #

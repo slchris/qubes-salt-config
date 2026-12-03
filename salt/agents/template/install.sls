@@ -86,7 +86,7 @@ include:
       # /usr/share/zoneinfo must exist before tpl-agents-timezone links
       # /etc/localtime into it; a minimal template does not always ship tzdata.
       - tzdata
-      # GUI applications (Chrome, VS Code, Claude Desktop) arrive as pinned
+      # GUI applications (Chrome, Claude Desktop) arrive as pinned
       # .debs in the bundle; these are the menu/desktop helpers, while the
       # applications' own library dependencies are resolved by
       # install-agents.sh's apt-get -f install.

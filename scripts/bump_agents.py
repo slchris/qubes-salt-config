@@ -52,19 +52,10 @@ DEBS = (
         "packages_url": "https://dl.google.com/linux/chrome/deb/dists/stable/main/binary-amd64/Packages",
         "base_url": "https://dl.google.com/linux/chrome/deb/",
     },
-    {
-        "name": "vscode",
-        "headings": ("gui_apps", "vscode"),
-        "package": "code",
-        "packages_url": "https://packages.microsoft.com/repos/code/dists/stable/main/binary-amd64/Packages",
-        "base_url": "https://packages.microsoft.com/repos/code/",
-    },
 )
 NPMS = (
-    ("codex", ("agents", "codex"), "@openai/codex"),
     ("opencode", ("agents", "opencode"), "@opencode/cli"),
     ("pi", ("agents", "pi"), "@earendil-works/pi-coding-agent"),
-    ("grok", ("agents", "grok"), "@xai-official/grok"),
 )
 
 

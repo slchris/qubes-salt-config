@@ -10,7 +10,7 @@
 #
 # Version policy:
 #   - npm agents are versioned directories under /opt/agents-bundle/agents/;
-#     old versions are left in place, and /usr/local/bin/<bin> points at the
+#     old versions are left in place, and /usr/bin/<bin> points at the
 #     version selected by the bundle.
 #   - .deb agents and GUI applications are installed system-wide with dpkg;
 #     the pinned .debs stay in the bundle for rollback. `apt-get -f install`
@@ -45,11 +45,15 @@ else
     echo "    (no .debs in this bundle)"
 fi
 
+# Launchers live in /usr/bin, NOT /usr/local/bin: a Qubes AppVM mounts its
+# private volume over /usr/local, so anything a template puts in /usr/local/bin
+# is invisible once the AppVM boots (same reason tools.sls installs sops to
+# /usr/bin). /usr/bin is part of the template root, is inherited by every
+# AppVM, and is always on PATH.
 echo "==> installing npm agent launchers"
-install -d -m 0755 /usr/local/bin
 if compgen -G "${BUNDLE}/wrappers/*" >/dev/null; then
     for wrapper in "${BUNDLE}"/wrappers/*; do
-        install -m 0755 "$wrapper" "/usr/local/bin/$(basename "$wrapper")"
+        install -m 0755 "$wrapper" "/usr/bin/$(basename "$wrapper")"
     done
 else
     echo "    (no npm agents in this bundle)"
@@ -101,12 +105,9 @@ fi
 echo "==> installed:"
 printf '    '
 command -v claude >/dev/null 2>&1 && printf 'claude '
-command -v codex >/dev/null 2>&1 && printf 'codex '
 command -v opencode >/dev/null 2>&1 && printf 'opencode '
 command -v pi >/dev/null 2>&1 && printf 'pi '
-command -v grok >/dev/null 2>&1 && printf 'grok '
 command -v google-chrome >/dev/null 2>&1 && printf 'google-chrome '
-command -v code >/dev/null 2>&1 && printf 'code '
 command -v claude-desktop >/dev/null 2>&1 && printf 'claude-desktop '
 echo
 echo "done"

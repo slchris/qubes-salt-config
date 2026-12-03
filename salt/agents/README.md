@@ -22,7 +22,7 @@ sys-bwg-net           project-net gateway; build exit, not the project exit
   └─ UpdatesProxy     apt for tpl-agent-build, tpl-agents and tpl-gpg
         │  sha256-verified stream over qrexec
         ▼
-tpl-agents              netvm=none; /opt/agents-bundle + /usr/local/bin wrappers
+tpl-agents              netvm=none; /opt/agents-bundle + /usr/bin wrappers
   └─ proj-<name>        netvm=sys-<project>-exit; credentials live here
 ```
 
@@ -59,29 +59,26 @@ old bundle. That is the rollback path.
 Resolve current versions with:
 
 ```sh
-npm view @openai/codex version
 npm view @opencode/cli version
 npm view @earendil-works/pi-coding-agent version
-npm view @xai-official/grok version
 curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt
 curl -fsSL https://downloads.claude.ai/claude-code/apt/stable/dists/stable/main/binary-amd64/Packages
 curl -fsSL https://downloads.claude.ai/claude-desktop/apt/stable/dists/stable/main/binary-amd64/Packages
 curl -fsSL https://dl.google.com/linux/chrome/deb/dists/stable/main/binary-amd64/Packages
-curl -fsSL https://packages.microsoft.com/repos/code/dists/stable/main/binary-amd64/Packages
 ```
 
 Then edit `lock.yml` and run the update sequence below.
 
 ## GUI applications
 
-`gui_apps` in `lock.yml` pins the official Linux beta Claude Desktop, Google
-Chrome and VS Code. They ride in the same verified bundle as the CLI `.debs`;
+`gui_apps` in `lock.yml` pins the official Linux beta Claude Desktop and Google
+Chrome. They ride in the same verified bundle as the CLI `.debs`;
 `install-agents.sh` runs `dpkg -i` and then `apt-get -f install` to pull their
 library dependencies from the template's normal apt mirror. No GUI app is
 downloaded by the template itself.
 
 `agents.template.create` reads each entry's `desktop_file` and adds it to the
-template's Qubes app-menu whitelist, so new AppVMs see Chrome, VS Code and
+template's Qubes app-menu whitelist, so new AppVMs see Chrome and
 Claude Desktop automatically. After a bundle is delivered:
 
 - restart the AppVM so it boots from the updated template root;
@@ -95,11 +92,11 @@ volume must have room for the installed applications (~1–2 GB).
 
 ### Chrome, OAuth and the default browser
 
-Chrome, VS Code and Claude Desktop are in `tpl-agents`. Two Qubes-specific
+Chrome and Claude Desktop are in `tpl-agents`. Two Qubes-specific
 details make OAuth/browser login fail even when Chrome is installed:
 
 1. **AppVMs created before the bundle have an old root snapshot.** They see
-   `claude` but not Chrome/VS Code until they are restarted from the updated
+   `claude` but not Chrome until they are restarted from the updated
    template. Stop and start the AppVM (not just the app); `agents.template.
    verify` checks the template, not the AppVM.
 2. **Qubes points `xdg-open` at `qvm-open-in-dvm.desktop` in the user's
@@ -146,6 +143,29 @@ qvm-shutdown --wait proj-foo && qvm-start proj-foo
 ```
 
 `agents.configure` runs the same script once, for a qube that is already up.
+
+### Private volume size
+
+A project AppVM made by hand keeps the Qubes default 2G private volume, which
+is `/rw` and therefore `/home`. Docker layers and a code tree overflow it, and
+nothing in the create states grows a qube it did not create. Name the qube in
+`cfg.agents.private_sizes` (project-specific entries go in
+`config.local.jinja`) and apply:
+
+```jinja
+{% set _ = cfg['agents'].setdefault('private_sizes', {}).update({'proj-foo': '20G'}) %}
+```
+
+```sh
+sudo qubesctl state.apply agents.size
+```
+
+`agents.size` grows each listed qube's private volume and skips one already at
+or above the target (grow-only, so a re-apply is a no-op). `qvm-volume resize`
+refuses a volume in use — stop the qube first and the resize at next start grows
+the filesystem too, no extra step. Check current usage with
+`qvm-volume info proj-foo:private` (size vs usage) or `df -h /rw` inside the
+qube.
 
 ### Locale
 
@@ -344,7 +364,7 @@ it shadows `/usr/bin/claude` because the repo's PATH setup prepends
   package lifecycle scripts; treat it as the untrusted-build boundary. Point
   its netvm at a dedicated build exit, not a project exit.
 - `tpl-agents` has no netvm and no credentials. Project AppVMs have their own
-  netvm and their own `~/.claude`, `~/.codex`, `~/.config/opencode`, etc.
+  netvm and their own `~/.claude`, `~/.config/opencode`, etc.
   Those credentials, and any private dotfiles, belong to one profile
   (`cfg.profiles`): that profile's project AppVM, its NetVM, its gpg qube,
   and its pass qube. `secrets.apply` runs on the project AppVM only. See

@@ -35,12 +35,6 @@ agents:
   # The remaining agents are installed into a versioned npm prefix inside the
   # bundle. Their platform binaries are fetched by npm in the build qube (which
   # has the build NetVM); the template never runs npm.
-  codex:
-    method: npm
-    package: "@openai/codex"
-    version: "0.173.0"
-    bin: codex
-
   opencode:
     method: npm
     package: "@opencode/cli"
@@ -55,17 +49,11 @@ agents:
     # pi's npm docs recommend --ignore-scripts for global installs.
     ignore_scripts: true
 
-  grok:
-    method: npm
-    package: "@xai-official/grok"
-    version: "1.0.98"
-    bin: grok
-
 # GUI applications installed into tpl-agents from the same verified bundle.
 # They are pinned .debs; dependencies are resolved by apt inside the template
 # when the bundle is installed. `desktop_file` feeds the Qubes app-menu
 # whitelist in agents.template.create. Claude Desktop is the official Linux
-# beta; Chrome and VS Code are the vendor .debs.
+# beta; Chrome is the vendor .deb.
 gui_apps:
   claude-desktop:
     method: deb
@@ -80,13 +68,6 @@ gui_apps:
     url: "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_158.0.8127.107-1_amd64.deb"
     sha256: "fad824640cf22c30d0107952e4fa725da307e249e3401ffce67106e9229d6c78"
     desktop_file: "google-chrome.desktop"
-
-  vscode:
-    method: deb
-    version: "1.149.0-1796167719"
-    url: "https://packages.microsoft.com/repos/code/pool/main/c/code/code_1.149.0-1796167719_amd64.deb"
-    sha256: "8a0c1d93050d34d35efee5814ac69b55f14ff175f5f05ebfde448850b0f3ad72"
-    desktop_file: "com.microsoft.VSCode.desktop"
 
 # CLI tools installed into tpl-agents by agents.template.tools.
 # gh, kubectl, kustomize, and age come from Debian and are not pinned here.

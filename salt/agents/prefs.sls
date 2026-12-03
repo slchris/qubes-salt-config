@@ -6,7 +6,7 @@ Set the app-menu whitelist on existing agent AppVMs (runs IN dom0).
 
 agents.template.create sets the template's menu-items/default-menu-items, but a
 TemplateBasedVM keeps its own menu-items feature from creation. An AppVM created
-before Chrome/VS Code/Claude Desktop were added therefore shows only the
+before Chrome/Claude Desktop were added therefore shows only the
 terminal and start entries even after it is restarted from the new template.
 
 List the agent AppVMs in cfg.agents.qubes and apply:
