@@ -41,11 +41,11 @@ a newer terminal build is published. Merging that pull request does not
 copy the file onto a qube.
 
 The CLI on `slchris-project` is the official terminal build
-`magpie-cli-linux-amd64` v0.1.5753, not the GTK build:
+`magpie-cli-linux-amd64` v0.1.5843, not the GTK build:
 
 ```
-https://github.com/yetone/magpie-releases/releases/download/v0.1.5753/magpie-cli-linux-amd64
-fa4b4acbadb8c634b72e77cb858691bde160ed2a0ad199fe4e8b9608af8a8050
+https://github.com/yetone/magpie-releases/releases/download/v0.1.5843/magpie-cli-linux-amd64
+b415a1d46ee8bda04b0fa92d3902fc65f6c4addf6e9e3c62122e3c3a3b960045
 ```
 
 That digest is the `magpie-cli-linux-amd64` line in the tag's
