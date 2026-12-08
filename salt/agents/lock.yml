@@ -38,7 +38,7 @@ agents:
   opencode:
     method: npm
     package: "@opencode/cli"
-    version: "2.4.5"
+    version: "2.4.6"
     bin: opencode
 
   pi:
