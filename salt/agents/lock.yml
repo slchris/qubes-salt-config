@@ -44,7 +44,7 @@ agents:
   pi:
     method: npm
     package: "@earendil-works/pi-coding-agent"
-    version: "1.9.1"
+    version: "1.10.0"
     bin: pi
     # pi's npm docs recommend --ignore-scripts for global installs.
     ignore_scripts: true
