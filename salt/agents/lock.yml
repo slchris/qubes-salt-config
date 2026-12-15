@@ -27,9 +27,9 @@ agents:
   # with dpkg in tpl-agents.
   claude-code:
     method: deb
-    version: "2.1.332-1"
-    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.332-1_amd64.deb"
-    sha256: "42d3349469fc41d87835148834d6946cbeab179970a7ace04076fa40bdd447fe"
+    version: "2.1.345-1"
+    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.345-1_amd64.deb"
+    sha256: "898ddb0bfa5cc7b1e488ba5efee4b98f07a5126a7d7533202f01b5e0e599cc13"
     bin: claude
 
   # The remaining agents are installed into a versioned npm prefix inside the
