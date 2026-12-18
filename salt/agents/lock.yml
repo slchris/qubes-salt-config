@@ -38,7 +38,7 @@ agents:
   opencode:
     method: npm
     package: "@opencode/cli"
-    version: "2.6.1"
+    version: "2.6.4"
     bin: opencode
 
   pi:
@@ -57,16 +57,16 @@ agents:
 gui_apps:
   claude-desktop:
     method: deb
-    version: "19.28495.1"
-    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.28495.1_amd64.deb"
-    sha256: "ee0369ee509df6869a6181ea3cf25d0815a8fb802899ab5951b262e468f5b011"
+    version: "19.39161.1"
+    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.1_amd64.deb"
+    sha256: "fc80a4bbbdc1ad98290f1969619321b54faf19d309dbd1ec4996f17d528f464c"
     desktop_file: "com.anthropic.Claude.desktop"
 
   google-chrome:
     method: deb
-    version: "159.0.8154.107-1"
-    url: "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.107-1_amd64.deb"
-    sha256: "eba0cc859cf5a41516fc74caffcfda5630da3a44cb89742500fd172424685fb2"
+    version: "159.0.8154.112-1"
+    url: "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_amd64.deb"
+    sha256: "41145cd1d7b45a1e6138cb5dd57af3ceadd500693c011638c9befc8be8cede84"
     desktop_file: "google-chrome.desktop"
 
 # CLI tools installed into tpl-agents by agents.template.tools.
