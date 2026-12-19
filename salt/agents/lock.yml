@@ -27,9 +27,9 @@ agents:
   # with dpkg in tpl-agents.
   claude-code:
     method: deb
-    version: "2.1.345-1"
-    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.345-1_amd64.deb"
-    sha256: "898ddb0bfa5cc7b1e488ba5efee4b98f07a5126a7d7533202f01b5e0e599cc13"
+    version: "2.1.352-1"
+    url: "https://downloads.claude.ai/claude-code/apt/stable/pool/main/c/claude-code/claude-code_2.1.352-1_amd64.deb"
+    sha256: "a3cfc126e65a54bf9ff75e6bbe186d98d26a863c8167f9f6d86251b14a2c4707"
     bin: claude
 
   # The remaining agents are installed into a versioned npm prefix inside the
@@ -57,9 +57,9 @@ agents:
 gui_apps:
   claude-desktop:
     method: deb
-    version: "19.39161.1"
-    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.1_amd64.deb"
-    sha256: "fc80a4bbbdc1ad98290f1969619321b54faf19d309dbd1ec4996f17d528f464c"
+    version: "19.39161.4"
+    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.4_amd64.deb"
+    sha256: "ddd61c133cdafbc7b025a6ef030efe71c2fc99fb78bab394f346dba8a4a686a5"
     desktop_file: "com.anthropic.Claude.desktop"
 
   google-chrome:
