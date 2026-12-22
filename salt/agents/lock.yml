@@ -38,13 +38,13 @@ agents:
   opencode:
     method: npm
     package: "@opencode/cli"
-    version: "2.6.6"
+    version: "2.6.7"
     bin: opencode
 
   pi:
     method: npm
     package: "@earendil-works/pi-coding-agent"
-    version: "1.10.0"
+    version: "1.11.0"
     bin: pi
     # pi's npm docs recommend --ignore-scripts for global installs.
     ignore_scripts: true
@@ -57,9 +57,9 @@ agents:
 gui_apps:
   claude-desktop:
     method: deb
-    version: "19.39161.4"
-    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.4_amd64.deb"
-    sha256: "ddd61c133cdafbc7b025a6ef030efe71c2fc99fb78bab394f346dba8a4a686a5"
+    version: "19.39161.7"
+    url: "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.39161.7_amd64.deb"
+    sha256: "e16e367db914e2976f631c686d8faeb0572fc1f78382d10f33526883730c6dba"
     desktop_file: "com.anthropic.Claude.desktop"
 
   google-chrome:
