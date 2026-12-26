@@ -68,6 +68,31 @@ restart. Removing a policy file is not a rollback: it may expose later fallback
 rules. Keep the explicit deny installed. The persistent handler can remain
 installed without any grants.
 
+### Verify direct relay calls are refused
+
+After applying `grpc-policy`, check from the console qube. A normal call to a
+remote qube through dom0's RemoteVM rewrite must still work:
+
+```sh
+qrexec-client-vm <remote-vm> qubesair.Ping
+# -> pong from <remote-name>
+```
+
+A direct call to the relay's gRPC transport must be refused instead:
+
+```sh
+qrexec-client-vm <relay> 'qubesair.GrpcProxy+<remote-vm>+qubesair.Ping'
+# -> request refused / denied by policy
+```
+
+Only `@adminvm` retains the relay's `qubesair.GrpcProxy` allow; every other
+caller is covered by the final explicit deny. If the normal `Ping` path fails,
+do not delete the policy file (that may expose later fallback rules). Restore
+the previous `grpc-policy` rendering/state and reapply
+`sudo qubesctl state.apply mgmt.remotevm.grpc-policy` to roll back to the
+per-caller allow while keeping the explicit deny, then investigate why the
+rewritten call did not land as expected.
+
 ## Validation scope
 
 Local contracts exercise policy rendering, exact grant ordering, invalid names
