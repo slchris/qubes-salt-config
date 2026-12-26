@@ -100,6 +100,32 @@ Deploy (from dom0), after the console qube exists and is running:
 {%- set cors = ['http://' ~ listen] -%}
 {%- endif -%}
 
+{#- Proxmox hosts the console may send credentials to. Derived from
+    pve_endpoint's hostname plus any cfg.qubesair.proxmox_allowed_hosts
+    entries, deduplicated in order. The console refuses all Proxmox calls
+    while QUBES_AIR_PROXMOX_ALLOWED_HOSTS is empty, so an upgrade must not
+    silently lose a zone's host. -#}
+{%- set pve_host = qa.get('pve_endpoint', '').split('://')[-1].split('/')[0].split(':')[0] -%}
+{%- set allowed_hosts_ns = namespace(items=[]) -%}
+{%- for h in ([pve_host] if pve_host else []) + qa.get('proxmox_allowed_hosts', []) -%}
+{%- if h not in allowed_hosts_ns.items -%}
+{%- set _ = allowed_hosts_ns.items.append(h) -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set allowed_hosts = allowed_hosts_ns.items -%}
+{%- set bad_hosts_ns = namespace(items=[]) -%}
+{%- for h in allowed_hosts -%}
+{#- Reject whitespace (including newlines), commas, URL schemes, ports and
+    paths. A single slash is allowed only as a CIDR prefix length, because
+    an IP network such as 10.0.0.0/24 is a valid entry. -#}
+{%- if (h.split() != [h]) or (',' in h) or ('://' in h) or (':' in h)
+       or ('/' in h and (h.startswith('/') or h.count('/') > 1
+                         or not h.rsplit('/', 1)[-1].isdigit())) -%}
+{%- set _ = bad_hosts_ns.items.append(h) -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set bad_hosts = bad_hosts_ns.items -%}
+
 {#- Every candidate is pinned before it is executed or installed. -#}
 {%- set bin_source = qa.get('console_binary_source', 'salt://qubesair/files/qubes-air-console') -%}
 {%- set bin_sha = qa.get('console_binary_sha256', '') -%}
@@ -116,7 +142,34 @@ Deploy (from dom0), after the console qube exists and is running:
 {% if qa.get('enabled', False) %}
 
 {#- A source without a digest cannot identify the reviewed candidate. -#}
-{% if not bin_sha %}
+{% if orch and not allowed_hosts %}
+"qubesair-console-proxmox-allowed-hosts-warning":
+  test.show_notification:
+    - text: |
+        qubesair.console: QUBES_AIR_PROXMOX_ALLOWED_HOSTS is empty —
+        cfg.qubesair.pve_endpoint has no hostname and
+        cfg.qubesair.proxmox_allowed_hosts is empty.
+
+        After upgrading the console, existing Proxmox zones will not connect:
+        the console refuses to send Proxmox credentials to any host outside
+        this allowlist, and an empty list refuses everything.
+
+        Set cfg.qubesair.pve_endpoint or list the allowed hosts (hostnames,
+        IPs or CIDRs) in cfg.qubesair.proxmox_allowed_hosts before upgrading.
+{% endif %}
+
+{% if bad_hosts %}
+"qubesair-console-proxmox-allowed-hosts-invalid":
+  test.fail_without_changes:
+    - name: |
+        Invalid cfg.qubesair.proxmox_allowed_hosts entry: {{ bad_hosts | join(', ') | replace('\n', '\\n') }}
+
+        Entries must be hostnames, IPs or CIDRs with no whitespace, commas,
+        scheme (://), port (:) or path. An IP network uses a single slash
+        followed by a numeric prefix length, for example 10.0.0.0/24.
+    - failhard: True
+
+{% elif not bin_sha %}
 "qubesair-console-binary-sha-required":
   test.fail_without_changes:
     - name: |
@@ -382,6 +435,10 @@ include:
         # Exec/FileCopy call rather than to allow all of them.
         QUBES_AIR_EXEC_ALLOW={{ qa.get('agent_exec_allow', []) | join(':') }}
         QUBES_AIR_FILECOPY_ROOTS={{ qa.get('agent_filecopy_roots', []) | join(':') }}
+        # Comma-separated hostnames, IPs or CIDRs the console may send Proxmox
+        # credentials to. Empty refuses every Proxmox host. Derived from
+        # pve_endpoint plus cfg.qubesair.proxmox_allowed_hosts, deduplicated.
+        QUBES_AIR_PROXMOX_ALLOWED_HOSTS={{ allowed_hosts | join(',') }}
         QUBES_AIR_PROXMOX_SSH_KEY_FILE={{ pve_ssh_key }}
         QUBES_AIR_PROXMOX_SSH_USERNAME={{ qa.get('pve_ssh_username', 'root') }}
         QUBES_AIR_PROXMOX_SSH_KNOWN_HOSTS_FILE={{ qa.get('pve_ssh_known_hosts_file', pve_ssh_dir ~ '/pve_known_hosts') }}

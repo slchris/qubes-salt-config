@@ -207,6 +207,59 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn('qubesair-console-binary-sha-required', states)
         self.assertNotIn('qubesair-console-binary', states)
 
+    def test_proxmox_allowed_hosts_rendering(self):
+        base = {**self.qa, 'orchestrator_enabled': False}
+
+        states = render('qubesair/console.sls', {
+            **base, 'pve_endpoint': 'https://pve.example.test/'})
+        env = args(states['qubesair-console-env'], 'file.managed')['contents']
+        self.assertIn('QUBES_AIR_PROXMOX_ALLOWED_HOSTS=pve.example.test\n', env)
+        self.assertNotIn('qubesair-console-proxmox-allowed-hosts-warning', states)
+
+        states = render('qubesair/console.sls', {
+            **base,
+            'pve_endpoint': 'https://pve.example.test/',
+            'proxmox_allowed_hosts': [
+                'node1.example.test', 'pve.example.test',
+                '192.0.2.0/24', 'node1.example.test'],
+        })
+        env = args(states['qubesair-console-env'], 'file.managed')['contents']
+        self.assertIn(
+            'QUBES_AIR_PROXMOX_ALLOWED_HOSTS='
+            'pve.example.test,node1.example.test,192.0.2.0/24\n', env)
+
+        no_hosts = {
+            **base, 'pve_endpoint': '', 'proxmox_allowed_hosts': []}
+        states = render('qubesair/console.sls', no_hosts)
+        env = args(states['qubesair-console-env'], 'file.managed')['contents']
+        self.assertIn('QUBES_AIR_PROXMOX_ALLOWED_HOSTS=\n', env)
+        self.assertNotIn('qubesair-console-proxmox-allowed-hosts-warning', states)
+
+        orch_no_hosts = {
+            **no_hosts, 'orchestrator_enabled': True,
+            'agent_package_url': 'https://artifacts.example.test/agent.deb',
+            'agent_package_sha256': 'd' * 64,
+            'agent_package_version': '0.0.1',
+        }
+        states = render('qubesair/console.sls', orch_no_hosts)
+        env = args(states['qubesair-console-env'], 'file.managed')['contents']
+        self.assertIn('QUBES_AIR_PROXMOX_ALLOWED_HOSTS=\n', env)
+        warning = states['qubesair-console-proxmox-allowed-hosts-warning']
+        text = warning['test.show_notification'][0]['text']
+        self.assertIn('existing Proxmox zones will not connect', text)
+
+        for bad in ('pve.example.test:8006', 'https://pve.example.test',
+                    'pve.example.test,node1.example.test', 'pve example',
+                    'pve.example.test\nnode1.example.test',
+                    'pve.example.test/api'):
+            with self.subTest(bad=bad):
+                states = render('qubesair/console.sls', {
+                    **base, 'proxmox_allowed_hosts': [bad]})
+                self.assertIn(
+                    'qubesair-console-proxmox-allowed-hosts-invalid', states)
+                self.assertNotIn('qubesair-console-env', states)
+                self.assertNotIn('qubesair-console-binary', states)
+
 
 if __name__ == '__main__':
     unittest.main()
