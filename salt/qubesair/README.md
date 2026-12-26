@@ -89,6 +89,31 @@ sudo qubesctl --skip-dom0 --targets=qubesair-console state.apply qubesair.config
 sudo qubesctl --skip-dom0 --targets=qubesair-console state.apply qubesair.console
 ```
 
+### Check the Proxmox host allowlist before upgrading the console
+
+After qubes-air's host-allowlist change (#3), the console only sends Proxmox
+credentials to hosts listed in `QUBES_AIR_PROXMOX_ALLOWED_HOSTS` (comma
+separated, hostnames/IPs/CIDRs with no scheme, port or path). An empty list
+refuses every Proxmox host.
+
+`qubesair.console` writes this variable from the hostname in
+`cfg.qubesair.pve_endpoint` plus any entries in
+`cfg.qubesair.proxmox_allowed_hosts`, deduplicated in order. If a zone targets
+a host that is not the `pve_endpoint` hostname — a node address, another
+cluster, or a subnet — add it to `proxmox_allowed_hosts` **before** upgrading
+the console. Review the resulting allowlist first:
+
+```sh
+# in qubesair-console, after applying qubesair.console
+grep QUBES_AIR_PROXMOX_ALLOWED_HOSTS /rw/config/qubesair/console.env
+```
+
+Invalid entries (whitespace, newlines, commas, schemes, ports or paths) fail
+the state without changes. If both `pve_endpoint` and `proxmox_allowed_hosts`
+provide no host and `orchestrator_enabled` is True, the state emits a
+notification warning that existing Proxmox zones will not connect after the
+console upgrade, because the allowlist is empty.
+
 ### Backups (optional, but a console whose database exists once is a console you can lose)
 
 `qubesair.backup` deploys the snapshot/encrypt/prune job for the console

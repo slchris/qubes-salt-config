@@ -220,6 +220,19 @@ together can rebuild the whole remote fleet.
                 PVE's self-signed certificate and forces verification off on
                 the connection that carries the API token. Requires cfg
                 qubesair.dns to be in effect.
+  proxmox_allowed_hosts  extra Proxmox hosts the console may send credentials
+                to, in addition to the host derived from pve_endpoint. Entries
+                are hostnames, IPs or CIDRs without a scheme, port or path;
+                the console receives them comma-separated in
+                QUBES_AIR_PROXMOX_ALLOWED_HOSTS and refuses Proxmox calls to
+                any host outside the list (an empty list refuses everything).
+                Fill this when a zone targets a host that is not the
+                pve_endpoint hostname — for example a node address, another
+                cluster name, or a subnet. The list is deduplicated against
+                the pve_endpoint host. If both this and pve_endpoint are empty
+                while orchestrator_enabled is True, qubesair.console warns that
+                existing Proxmox zones will stop connecting after the console
+                is upgraded.
   pve_node      default node for placement, and **nothing in this repository
                 reads it** — no state, no env file, no unit (grep for it: the
                 only two hits are this comment and the value). It is recorded
@@ -698,6 +711,7 @@ agents.template.locale — locale generated in the image. The boot service
     "provision_wait_seconds": 600,
     "agent_identity_dir": "/rw/config/qubesair/agent-identity",
     "pve_endpoint": "https://pve.infra.plz.ac/",
+    "proxmox_allowed_hosts": [],
     "pve_node": "infra-node1",
     "agent_listen": "0.0.0.0:8443",
     "agent_revocation_url": "http://10.31.0.135:18080/pki/revocations",
