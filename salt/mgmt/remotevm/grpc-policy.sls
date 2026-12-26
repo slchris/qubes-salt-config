@@ -9,7 +9,8 @@ Writes /etc/qubes/policy.d/25-qubes-air-grpc.policy, which sorts BEFORE the
 SSHProxy policy (30-*) so these allows win over its deny fallbacks. Three groups:
   - IssueRelayCert: only the relay qube may ask the console to sign its CSR.
   - A: a caller may reach each RemoteVM, which triggers dom0's transport rewrite.
-  - B: the rewritten qubesair.GrpcProxy call may land on the relay.
+  - B: dom0's rewritten qubesair.GrpcProxy call may land on the relay; every
+       other caller is denied, since only a direct call could bypass `ask`.
 
 To revoke desktop access, remove its grants and reapply this state. Retain the
 explicit deny: removing this policy file may expose later fallback rules.
@@ -154,13 +155,14 @@ Deploy (from dom0):
         qubesair.ConnectTCP * {{ c }} {{ relay }} allow
         {%- endfor %}
         qubesair.ConnectTCP * @anyvm @anyvm deny
-        # B: the rewritten transport call lands on the relay's gRPC handler.
-        # ([C1]) If R4.3 sources the rewritten call from something other than the
-        # original caller, widen the source here — see grpc-transport-design.md.
-        {%- for c in callers %}
-        qubesair.GrpcProxy * {{ c }} {{ relay }} allow
-        {%- endfor %}
-        # dom0's qvm-sync-appmenus reaches a RemoteVM through the same rewrite.
+        # B: only dom0 may call the relay's gRPC handler, for its own
+        # qvm-sync-appmenus which reaches a RemoteVM through the same rewrite.
+        # dom0's rewrite lands on the relay without re-checking this policy
+        # (AllowResolution.execute in qubes-core-qrexec), so a per-caller allow
+        # here would only let that caller bypass dom0's `ask`. Direct calls to
+        # the relay's GrpcProxy transport are therefore denied.
+        # ([C1]) The rewritten call is sourced from @adminvm rather than the
+        # original caller, so no per-caller allow is needed.
         qubesair.GrpcProxy * @adminvm {{ relay }} allow
         qubesair.GrpcProxy * @anyvm @anyvm deny
 
